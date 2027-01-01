@@ -1,0 +1,6 @@
+---
+- name: Converge
+  hosts: all
+  become: true
+  roles:
+    - wowane.erclair  # Molecule links this name to the role it runs from
