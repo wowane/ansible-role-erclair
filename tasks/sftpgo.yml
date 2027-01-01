@@ -1,0 +1,61 @@
+---
+- name: Install the packages SFTPGo needs
+  ansible.builtin.apt:
+    name: [ca-certificates, xz-utils]
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Create the sftpgo user
+  ansible.builtin.user:
+    name: sftpgo
+    system: true
+    home: "{{ erclair_sftpgo_data_dir }}"
+    create_home: false
+    shell: /usr/sbin/nologin
+
+- name: Create SFTPGo's directories
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: directory
+    owner: "{{ item.owner }}"
+    group: "{{ item.owner }}"
+    mode: "{{ item.mode }}"
+  loop:
+    - { path: /etc/erclair, owner: root, mode: "0755" }
+    - { path: "{{ erclair_sftpgo_dir }}", owner: root, mode: "0755" }
+    - { path: "{{ erclair_sftpgo_data_dir }}", owner: sftpgo, mode: "0750" }
+  loop_control:
+    label: "{{ item.path }}"
+
+- name: Download SFTPGo {{ erclair_sftpgo_version }}
+  ansible.builtin.unarchive:
+    src: "https://github.com/drakkan/sftpgo/releases/download/v{{ erclair_sftpgo_version }}/\
+      sftpgo_v{{ erclair_sftpgo_version }}_linux_{{ erclair_sftpgo_arch }}.tar.xz"
+    dest: "{{ erclair_sftpgo_dir }}"
+    remote_src: true
+    owner: root
+    group: root
+    creates: "{{ erclair_sftpgo_dir }}/sftpgo"
+
+- name: Configure SFTPGo
+  ansible.builtin.import_tasks: service.yml
+  vars:
+    erclair_service: sftpgo
+
+- name: Restart SFTPGo if it changed
+  ansible.builtin.meta: flush_handlers
+
+- name: Enable and start SFTPGo
+  ansible.builtin.systemd_service:
+    name: erclair-sftpgo
+    enabled: true
+    state: started
+    daemon_reload: true
+
+- name: Wait for SFTPGo
+  ansible.builtin.uri:
+    url: "{{ erclair_sftpgo_url }}/healthz"
+  register: erclair_sftpgo_health
+  until: erclair_sftpgo_health is succeeded
+  retries: 20
+  delay: 3

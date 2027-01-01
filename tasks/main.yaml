@@ -1,0 +1,8 @@
+---
+- name: Install SFTPGo
+  ansible.builtin.import_tasks: sftpgo.yml
+  tags: [sftpgo]
+
+- name: Install erclair
+  ansible.builtin.import_tasks: erclair.yml
+  tags: [erclair]

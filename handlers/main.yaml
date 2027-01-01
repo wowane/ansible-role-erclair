@@ -1,0 +1,26 @@
+---
+# In this order: the API needs SFTPGo, the worker needs the database the API migrates.
+
+- name: Restart erclair-sftpgo
+  ansible.builtin.systemd_service:
+    name: erclair-sftpgo
+    state: restarted
+    daemon_reload: true
+
+- name: Restart erclair-api
+  ansible.builtin.systemd_service:
+    name: erclair-api
+    state: restarted
+    daemon_reload: true
+
+- name: Restart erclair-worker
+  ansible.builtin.systemd_service:
+    name: erclair-worker
+    state: restarted
+    daemon_reload: true
+
+- name: Restart erclair-web
+  ansible.builtin.systemd_service:
+    name: erclair-web
+    state: restarted
+    daemon_reload: true

@@ -1,0 +1,19 @@
+# {{ ansible_managed }}
+[Unit]
+Description=erclair web app {{ erclair_web_version }}
+Wants=network-online.target
+After=network-online.target erclair-api.service
+
+[Service]
+# A throwaway user without write access to the system: the web app keeps nothing
+DynamicUser=true
+WorkingDirectory={{ erclair_web_dir }}/.next/standalone
+EnvironmentFile=/etc/erclair/web.env
+ExecStart={{ erclair_node_dir }}/bin/node server.js
+Restart=always
+RestartSec=5
+PrivateDevices=true
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target

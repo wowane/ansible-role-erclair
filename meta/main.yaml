@@ -1,0 +1,14 @@
+---
+galaxy_info:
+  role_name: erclair
+  namespace: wowane
+  author: wowane
+  description: Install and configure erclair (SFTPGo, API, worker and web app) with systemd
+  license: Apache-2.0
+  min_ansible_version: "2.16"
+  platforms:
+    - name: Debian
+      versions: [trixie]
+  galaxy_tags: [erclair, photos, ftp, sftpgo]
+
+dependencies: []

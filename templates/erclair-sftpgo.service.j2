@@ -1,0 +1,30 @@
+# {{ ansible_managed }}
+[Unit]
+Description=erclair FTP server (SFTPGo {{ erclair_sftpgo_version }})
+Wants=network-online.target
+After=network-online.target postgresql.service
+
+[Service]
+User=sftpgo
+Group=sftpgo
+WorkingDirectory={{ erclair_sftpgo_dir }}
+EnvironmentFile=/etc/erclair/sftpgo.env
+ExecStart={{ erclair_sftpgo_dir }}/sftpgo serve
+# Reads a renewed FTPS certificate
+ExecReload=/bin/kill -s HUP $MAINPID
+Restart=always
+RestartSec=5
+KillMode=mixed
+LimitNOFILE=1024:524288
+
+# FTP ports below 1024
+AmbientCapabilities=CAP_NET_BIND_SERVICE
+CapabilityBoundingSet=CAP_NET_BIND_SERVICE
+NoNewPrivileges=true
+PrivateDevices=true
+PrivateTmp=true
+ProtectSystem=strict
+ReadWritePaths={{ erclair_sftpgo_data_dir }}
+
+[Install]
+WantedBy=multi-user.target
