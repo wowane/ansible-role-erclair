@@ -1,4 +1,6 @@
 ---
+# SFTPGo, the FTP server cameras send to.
+
 - name: Install the packages SFTPGo needs
   ansible.builtin.apt:
     name: [ca-certificates, xz-utils]
@@ -21,7 +23,6 @@
     group: "{{ item.owner }}"
     mode: "{{ item.mode }}"
   loop:
-    - { path: /etc/erclair, owner: root, mode: "0755" }
     - { path: "{{ erclair_sftpgo_dir }}", owner: root, mode: "0755" }
     - { path: "{{ erclair_sftpgo_data_dir }}", owner: sftpgo, mode: "0750" }
   loop_control:
@@ -37,10 +38,34 @@
     group: root
     creates: "{{ erclair_sftpgo_dir }}/sftpgo"
 
+- name: Create the configuration directory
+  ansible.builtin.file:
+    path: /etc/erclair
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
 - name: Configure SFTPGo
-  ansible.builtin.import_tasks: service.yml
+  ansible.builtin.template:
+    src: env.j2
+    dest: /etc/erclair/sftpgo.env
+    owner: root
+    group: root
+    mode: "0600"
   vars:
-    erclair_service: sftpgo
+    erclair_service_env: "{{ erclair_sftpgo_env | combine(erclair_sftpgo_extra_env) }}"
+  diff: false
+  notify: Restart erclair-sftpgo
+
+- name: Install the systemd unit of SFTPGo
+  ansible.builtin.template:
+    src: erclair-sftpgo.service.j2
+    dest: /etc/systemd/system/erclair-sftpgo.service
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart erclair-sftpgo
 
 - name: Restart SFTPGo if it changed
   ansible.builtin.meta: flush_handlers
@@ -54,8 +79,8 @@
 
 - name: Wait for SFTPGo
   ansible.builtin.uri:
-    url: "{{ erclair_sftpgo_url }}/healthz"
+    url: "{{ erclair_sftpgo_health_url }}"
   register: erclair_sftpgo_health
   until: erclair_sftpgo_health is succeeded
-  retries: 20
+  retries: 30
   delay: 3

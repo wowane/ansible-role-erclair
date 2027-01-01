@@ -1,8 +1,55 @@
 ---
+# In this order, also across servers: the API needs SFTPGo, the worker needs the database the API migrates, and the web
+# app needs the API. A failure stops every server (any_errors_fatal), so the services that follow keep running as is.
+
+- name: Install the requirements
+  ansible.builtin.include_tasks:
+    file: requirements.yml
+    apply:
+      tags: [api, worker, web]
+      any_errors_fatal: true
+  when: (erclair_api_enabled | bool) or (erclair_worker_enabled | bool) or (erclair_web_enabled | bool)
+  tags: [api, worker, web]
+
 - name: Install SFTPGo
-  ansible.builtin.import_tasks: sftpgo.yml
+  ansible.builtin.include_tasks:
+    file: sftpgo.yml
+    apply:
+      tags: [sftpgo]
+      any_errors_fatal: true
+  when: erclair_sftpgo_enabled | bool
   tags: [sftpgo]
 
-- name: Install erclair
-  ansible.builtin.import_tasks: erclair.yml
-  tags: [erclair]
+- name: Install the API
+  ansible.builtin.include_tasks:
+    file: api.yml
+    apply:
+      tags: [api]
+      any_errors_fatal: true
+  when: erclair_api_enabled | bool
+  tags: [api]
+
+- name: Install the worker
+  ansible.builtin.include_tasks:
+    file: worker.yml
+    apply:
+      tags: [worker]
+      any_errors_fatal: true
+  when: erclair_worker_enabled | bool
+  tags: [worker]
+
+- name: Install the web app
+  ansible.builtin.include_tasks:
+    file: web.yml
+    apply:
+      tags: [web]
+      any_errors_fatal: true
+  when: erclair_web_enabled | bool
+  tags: [web]
+
+- name: Clean up
+  ansible.builtin.include_tasks:
+    file: cleanup.yml
+    apply:
+      tags: [sftpgo, api, worker, web]
+  tags: [sftpgo, api, worker, web]

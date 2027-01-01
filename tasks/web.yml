@@ -1,0 +1,107 @@
+---
+# The web app.
+
+# Shared with the other services of this server at the same version: only the first one downloads it
+- name: Create the release directory of the web app
+  ansible.builtin.file:
+    path: "{{ erclair_web_release_dir }}"
+    state: directory
+    owner: "{{ erclair_build_user }}"
+    group: "{{ erclair_build_user }}"
+    mode: "0755"
+
+- name: Download erclair {{ erclair_web_version }}
+  ansible.builtin.unarchive:
+    src: "{{ erclair_repository_url }}/archive/refs/tags/v{{ erclair_web_version }}.tar.gz"
+    dest: "{{ erclair_web_release_dir }}"
+    remote_src: true
+    owner: "{{ erclair_build_user }}"
+    group: "{{ erclair_build_user }}"
+    extra_opts: [--strip-components=1]
+    creates: "{{ erclair_web_release_dir }}/worker/uv.lock"
+
+- name: Read the Node version the release asks for
+  ansible.builtin.slurp:
+    src: "{{ erclair_web_release_dir }}/.nvmrc"
+  register: erclair_nvmrc
+
+- name: Check the Node version
+  ansible.builtin.assert:
+    that: erclair_node_version.split('.')[0] == erclair_nvmrc_major
+    fail_msg: >-
+      erclair {{ erclair_web_version }} needs Node {{ erclair_nvmrc_major }}, but erclair_node_version is
+      {{ erclair_node_version }}. Set it to a {{ erclair_nvmrc_major }}.x release. The running web app was not touched.
+  vars:
+    erclair_nvmrc_major: "{{ erclair_nvmrc.content | b64decode | regex_search('[0-9]+') }}"
+
+# The API's address is written into the build: another address needs another build
+- name: Build the web app (takes a few minutes)
+  ansible.builtin.shell:
+    cmd: |
+      set -eu
+      rm -rf .next .erclair-built-*
+      npx --yes corepack@{{ erclair_corepack_version }} pnpm install --frozen-lockfile
+      npx --yes corepack@{{ erclair_corepack_version }} pnpm build
+      cp -r .next/static .next/standalone/.next/static
+      if [ -d public ]; then cp -r public .next/standalone/public; fi
+      rm -rf node_modules
+      touch .erclair-built-{{ erclair_api_url | hash('sha1') }}
+    chdir: "{{ erclair_web_dir }}"
+    creates: "{{ erclair_web_dir }}/.erclair-built-{{ erclair_api_url | hash('sha1') }}"
+  environment:
+    HOME: "{{ erclair_build_home }}"
+    PATH: "{{ erclair_node_dir }}/bin:/usr/bin:/bin"
+    CI: "true"
+    COREPACK_ENABLE_DOWNLOAD_PROMPT: "0"
+    NEXT_TELEMETRY_DISABLED: "1"
+    WEB_API_URL: "{{ erclair_api_url }}"
+  become: true
+  become_user: "{{ erclair_build_user }}"
+  notify: Restart erclair-web
+
+- name: Create the configuration directory
+  ansible.builtin.file:
+    path: /etc/erclair
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Configure the web app
+  ansible.builtin.template:
+    src: env.j2
+    dest: /etc/erclair/web.env
+    owner: root
+    group: root
+    mode: "0600"
+  vars:
+    erclair_service_env: "{{ erclair_web_env | combine(erclair_web_extra_env) }}"
+  diff: false
+  notify: Restart erclair-web
+
+- name: Install the systemd unit of the web app
+  ansible.builtin.template:
+    src: erclair-web.service.j2
+    dest: /etc/systemd/system/erclair-web.service
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart erclair-web
+
+- name: Restart the web app if it changed
+  ansible.builtin.meta: flush_handlers
+
+- name: Enable and start the web app
+  ansible.builtin.systemd_service:
+    name: erclair-web
+    enabled: true
+    state: started
+    daemon_reload: true
+
+- name: Wait for the web app, and for it to reach the API
+  ansible.builtin.uri:
+    url: "{{ erclair_web_health_url }}"
+  register: erclair_web_health
+  until: erclair_web_health is succeeded
+  retries: 30
+  delay: 3

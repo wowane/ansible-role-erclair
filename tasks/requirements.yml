@@ -1,0 +1,79 @@
+---
+# What the API, the worker and the web app share: a build user, uv and Node.
+# Python is not here: its version depends on the release, so uv installs it with the virtual environments (api.yml,
+# worker.yml).
+
+- name: Install the packages the builds need
+  ansible.builtin.apt:
+    name: [acl, ca-certificates]  # acl lets Ansible become the unprivileged build user
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Create the build user
+  ansible.builtin.user:
+    name: "{{ erclair_build_user }}"
+    system: true
+    home: "{{ erclair_build_home }}"
+    create_home: false
+    shell: /usr/sbin/nologin
+
+- name: Create the home of the build user
+  ansible.builtin.file:
+    path: "{{ erclair_build_home }}"
+    state: directory
+    owner: "{{ erclair_build_user }}"
+    group: "{{ erclair_build_user }}"
+    mode: "0755"
+
+- name: Install uv, for the API and the worker
+  when: (erclair_api_enabled | bool) or (erclair_worker_enabled | bool)
+  block:
+    - name: Create the directories of uv and Python
+      ansible.builtin.file:
+        path: "{{ item.path }}"
+        state: directory
+        owner: "{{ item.owner }}"
+        group: "{{ item.owner }}"
+        mode: "0755"
+      loop:
+        - { path: "{{ erclair_uv_dir }}", owner: root }
+        - { path: "{{ erclair_tools_dir }}/python", owner: "{{ erclair_build_user }}" }
+      loop_control:
+        label: "{{ item.path }}"
+
+    - name: Download uv {{ erclair_uv_version }}
+      ansible.builtin.unarchive:
+        src: "https://github.com/astral-sh/uv/releases/download/{{ erclair_uv_version }}/\
+          uv-{{ ansible_facts['architecture'] }}-unknown-linux-gnu.tar.gz"
+        dest: "{{ erclair_uv_dir }}"
+        remote_src: true
+        owner: root
+        group: root
+        extra_opts: [--strip-components=1]
+        creates: "{{ erclair_uv_dir }}/uv"
+
+- name: Install Node, for the web app
+  when: erclair_web_enabled | bool
+  block:
+    - name: Install the packages Node needs
+      ansible.builtin.apt:
+        name: [libatomic1, xz-utils]
+
+    - name: Create Node's directory
+      ansible.builtin.file:
+        path: "{{ erclair_node_dir }}"
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+
+    - name: Download Node {{ erclair_node_version }}
+      ansible.builtin.unarchive:
+        src: "https://nodejs.org/dist/v{{ erclair_node_version }}/\
+          node-v{{ erclair_node_version }}-linux-{{ erclair_node_arch }}.tar.xz"
+        dest: "{{ erclair_node_dir }}"
+        remote_src: true
+        owner: root
+        group: root
+        extra_opts: [--strip-components=1]
+        creates: "{{ erclair_node_dir }}/bin/node"

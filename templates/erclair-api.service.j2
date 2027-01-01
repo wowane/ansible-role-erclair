@@ -16,7 +16,7 @@ ExecStartPre={{ erclair_api_dir }}/.venv/bin/alembic upgrade head
 ExecStartPre={{ erclair_api_dir }}/.venv/bin/flask --app erclair_api seed
 # The metrics directory is for gunicorn only, which creates it: the commands above would fail with it
 ExecStart=/usr/bin/env PROMETHEUS_MULTIPROC_DIR=/run/erclair-api/prometheus \
-  {{ erclair_api_dir }}/.venv/bin/gunicorn -c gunicorn.conf.py --bind 127.0.0.1:{{ erclair_api_port }} erclair_api:create_app()
+  {{ erclair_api_dir }}/.venv/bin/gunicorn -c gunicorn.conf.py --bind {{ erclair_api_listen_address }}:{{ erclair_api_port }} erclair_api:create_app()
 Restart=always
 RestartSec=5
 # Long database migrations

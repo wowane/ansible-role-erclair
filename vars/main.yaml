@@ -6,31 +6,39 @@ erclair_sftpgo_arch: "{{ {'x86_64': 'x86_64', 'aarch64': 'arm64'}[ansible_facts[
 
 erclair_build_user: erclair
 erclair_build_home: "{{ erclair_install_dir }}/cache"
-erclair_releases_dir: "{{ erclair_install_dir }}/releases"
 erclair_tools_dir: "{{ erclair_install_dir }}/tools"
 erclair_uv_dir: "{{ erclair_tools_dir }}/uv-{{ erclair_uv_version }}"
 erclair_node_dir: "{{ erclair_tools_dir }}/node-{{ erclair_node_version }}"
 erclair_sftpgo_dir: "{{ erclair_tools_dir }}/sftpgo-{{ erclair_sftpgo_version }}"
 
-erclair_api_dir: "{{ erclair_releases_dir }}/{{ erclair_api_version }}/api"
-erclair_worker_dir: "{{ erclair_releases_dir }}/{{ erclair_worker_version }}/worker"
-erclair_web_dir: "{{ erclair_releases_dir }}/{{ erclair_web_version }}/web"
+# One directory per release, which is the whole repository: services at the same version share it, each in its folder
+erclair_api_release_dir: "{{ erclair_install_dir }}/releases/{{ erclair_api_version }}"
+erclair_api_dir: "{{ erclair_api_release_dir }}/api"
+erclair_worker_release_dir: "{{ erclair_install_dir }}/releases/{{ erclair_worker_version }}"
+erclair_worker_dir: "{{ erclair_worker_release_dir }}/worker"
+erclair_web_release_dir: "{{ erclair_install_dir }}/releases/{{ erclair_web_version }}"
+erclair_web_dir: "{{ erclair_web_release_dir }}/web"
 
-erclair_api_url: "http://127.0.0.1:{{ erclair_api_port }}"
-erclair_sftpgo_url: "http://127.0.0.1:{{ erclair_sftpgo_http_port }}"
+erclair_uv_environment:
+  HOME: "{{ erclair_build_home }}"
+  UV_PYTHON_INSTALL_DIR: "{{ erclair_tools_dir }}/python"
+  UV_PYTHON_PREFERENCE: only-managed
+
+# Checked from the server the service runs on. The web app's goes through it to the API
+erclair_sftpgo_health_url: >-
+  http://{{ erclair_sftpgo_http_listen_address | replace('0.0.0.0', '127.0.0.1') }}:{{ erclair_sftpgo_http_port }}/healthz
+erclair_api_health_url: >-
+  http://{{ erclair_api_listen_address | replace('0.0.0.0', '127.0.0.1') }}:{{ erclair_api_port }}/api/health
+erclair_web_health_url: >-
+  http://{{ erclair_web_listen_address | replace('0.0.0.0', '127.0.0.1') }}:{{ erclair_web_port }}/api/health
+
 # user:password@host:port/database, percent-encoded
 erclair_postgres_address: >-
   {{ erclair_postgres_user | urlencode | replace('/', '%2F') }}:{{
   erclair_postgres_password | urlencode | replace('/', '%2F') }}@{{
   erclair_postgres_host }}:{{ erclair_postgres_port }}/{{ erclair_postgres_database }}
 
-# Content of /etc/erclair/<service>.env
-erclair_env:
-  sftpgo: "{{ erclair_sftpgo_env | combine(erclair_sftpgo_extra_env) }}"
-  api: "{{ erclair_api_env | combine(erclair_api_extra_env) }}"
-  worker: "{{ erclair_worker_env | combine(erclair_worker_extra_env) }}"
-  web: "{{ erclair_web_env | combine(erclair_web_extra_env) }}"
-
+# Content of /etc/erclair/<service>.env, with erclair_<service>_extra_env
 erclair_sftpgo_env:
   SFTPGO_CONFIG_DIR: "{{ erclair_sftpgo_dir }}"
   SFTPGO_LOG_FILE_PATH: ""  # the journal
@@ -47,7 +55,7 @@ erclair_sftpgo_env:
   SFTPGO_DEFAULT_ADMIN_PASSWORD: "{{ erclair_sftpgo_admin_password }}"
   SFTPGO_COMMON__UPLOAD_MODE: "1"  # atomic uploads: the worker relies on it
   SFTPGO_SFTPD__BINDINGS__0__PORT: "0"
-  SFTPGO_HTTPD__BINDINGS__0__ADDRESS: 127.0.0.1
+  SFTPGO_HTTPD__BINDINGS__0__ADDRESS: "{{ erclair_sftpgo_http_listen_address }}"
   SFTPGO_HTTPD__BINDINGS__0__PORT: "{{ erclair_sftpgo_http_port }}"
   SFTPGO_HTTPD__BINDINGS__0__ENABLE_WEB_CLIENT: "false"
   SFTPGO_FTPD__BINDINGS__0__PORT: "{{ erclair_ftp_port }}"

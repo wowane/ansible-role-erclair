@@ -1,5 +1,5 @@
 ---
-# In this order: the API needs SFTPGo, the worker needs the database the API migrates.
+# Run at the end of each service's tasks, not at the end of the play.
 
 - name: Restart erclair-sftpgo
   ansible.builtin.systemd_service:

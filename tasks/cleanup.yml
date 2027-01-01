@@ -1,0 +1,29 @@
+---
+# Removes the releases and tools no longer used. Last, and from what the units really run: a service that was skipped
+# (not enabled, or another tag) can still be on an older version.
+
+- name: Find the versions in use
+  ansible.builtin.command:
+    cmd: >-
+      grep -rhoE --include=erclair-*.service
+      "{{ erclair_install_dir }}/(releases|tools)/[^/ ]+" /etc/systemd/system
+  register: erclair_used
+  changed_when: false
+  check_mode: false
+
+- name: Find the versions installed
+  ansible.builtin.find:
+    paths:
+      - "{{ erclair_install_dir }}/releases"
+      - "{{ erclair_tools_dir }}"
+    file_type: directory
+    excludes:  # only used to build
+      - python
+      - "{{ erclair_uv_dir | basename }}"
+  register: erclair_found
+
+- name: Remove the versions no longer used
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop: "{{ erclair_found.files | map(attribute='path') | difference(erclair_used.stdout_lines) }}"
