@@ -148,7 +148,7 @@ ansible-vault encrypt inventory/group_vars/erclair/vault.yml
 ansible-playbook -i inventory/hosts.yml playbook.yml --ask-vault-pass
 ```
 
-These variables are required, except `erclair_version`, `erclair_s3_region` and `erclair_s3_bucket`. All the variables, with their defaults, are in [defaults/main.yaml](defaults/main.yaml). To give one server another value, such as a version to try first, use `inventory/host_vars/<server>.yml`.
+These variables are required, except `erclair_version`, `erclair_s3_region` and `erclair_s3_bucket`. All the variables, with their defaults, are in [defaults/main.yaml](defaults/main.yaml). To give one server another value, use `inventory/host_vars/<server>.yml`.
 
 Any other [variable of a service](https://github.com/wowane/erclair-app/tree/main/docs/services) goes through `erclair_sftpgo_extra_env`, `erclair_api_extra_env`, `erclair_worker_extra_env` or `erclair_web_extra_env`:
 
@@ -226,13 +226,6 @@ After a renewal, run `systemctl reload erclair-sftpgo`.
 ## Update
 
 Back up the database, change `erclair_version` in `group_vars`, and run the playbook again. Each service is built while its old version runs, then restarted: SFTPGo, the API, the worker, then the web app. If one fails, the ones before it are already updated and the ones after it keep their old version: fix the cause and run the playbook again.
-
-One service can run another release:
-
-```yaml
-erclair_version: "0.6.0"
-erclair_worker_version: "0.5.1"
-```
 
 - `erclair_sftpgo_version` is separate, as SFTPGo has its own releases.
 - Python follows the release: each one gets its own virtual environment, with the Python version it asks for. `uv` only knows the Python versions older than itself, so a recent one may need a newer `erclair_uv_version`.
