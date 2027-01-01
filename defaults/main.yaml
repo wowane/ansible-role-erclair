@@ -22,6 +22,13 @@ erclair_corepack_version: "0.37.0"
 # ----------------------------------------------
 # Installation
 # ----------------------------------------------
+# What to install on this server. With several servers, see the README: exactly one worker, one API and one SFTPGo in all,
+# and one or more web apps. `false` skips the service: one already installed is left as it is
+erclair_sftpgo_enabled: true
+erclair_api_enabled: true
+erclair_worker_enabled: true
+erclair_web_enabled: true
+
 erclair_install_dir: /opt/erclair
 erclair_repository_url: https://github.com/wowane/erclair-app
 
@@ -90,8 +97,11 @@ erclair_ftp_tls_certificate_key_file: ""
 
 # What cameras uploaded and the worker has not imported yet
 erclair_sftpgo_data_dir: /srv/sftpgo/erclair
-# HTTP API and admin console, on 127.0.0.1 only
+# HTTP API (for the API and the worker) and admin console. Never expose it to the Internet
+erclair_sftpgo_http_listen_address: 127.0.0.1
 erclair_sftpgo_http_port: 8080
+# The same, as the API and the worker reach it. Required when one of them is on another server
+erclair_sftpgo_url: "http://127.0.0.1:{{ erclair_sftpgo_http_port }}"
 
 # Created at the first start. Changing the password here later does not change it in SFTPGo
 erclair_sftpgo_admin_user: admin
@@ -106,13 +116,16 @@ erclair_sftpgo_service_user: erclair-service
 # ----------------------------------------------
 # API and web
 # ----------------------------------------------
-# The API listens on 127.0.0.1 only. Changing the port rebuilds the web app
+# Only the web app needs to reach the API
+erclair_api_listen_address: 127.0.0.1
 erclair_api_port: 5000
+# The same, as the web app reaches it. Required when it is on another server. Changing it rebuilds the web app
+erclair_api_url: "http://127.0.0.1:{{ erclair_api_port }}"
 # Your reverse proxy forwards to the web app
 erclair_web_listen_address: 127.0.0.1
 erclair_web_port: 3000
-# Proxies believed about the visitor's address (audit trail), comma-separated. 127.0.0.1 is the web app and a
-# reverse proxy on this server
+# Proxies believed about the visitor's address (audit trail), IP addresses or CIDR ranges, comma-separated: the web app
+# as the API sees it, and the reverse proxy when it is on another server than the web app
 erclair_api_trusted_proxies: 127.0.0.1
 
 # ----------------------------------------------

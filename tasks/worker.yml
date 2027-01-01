@@ -1,0 +1,75 @@
+---
+# The worker, which imports the photos. Exactly one must run in all: two would import the same files.
+
+- name: Install exiftool, for the camera metadata and the RAW previews
+  ansible.builtin.apt:
+    name: libimage-exiftool-perl
+
+# Shared with the other services of this server at the same version: only the first one downloads it
+- name: Create the release directory of the worker
+  ansible.builtin.file:
+    path: "{{ erclair_worker_release_dir }}"
+    state: directory
+    owner: "{{ erclair_build_user }}"
+    group: "{{ erclair_build_user }}"
+    mode: "0755"
+
+- name: Download erclair {{ erclair_worker_version }}
+  ansible.builtin.unarchive:
+    src: "{{ erclair_repository_url }}/archive/refs/tags/v{{ erclair_worker_version }}.tar.gz"
+    dest: "{{ erclair_worker_release_dir }}"
+    remote_src: true
+    owner: "{{ erclair_build_user }}"
+    group: "{{ erclair_build_user }}"
+    extra_opts: [--strip-components=1]
+    creates: "{{ erclair_worker_release_dir }}/worker/uv.lock"
+
+# uv installs the Python version the release asks for, and the exact dependencies of its uv.lock
+- name: Create the virtual environment of the worker
+  ansible.builtin.command:
+    cmd: "{{ erclair_uv_dir }}/uv sync --frozen --no-dev --no-install-project --compile-bytecode"
+    chdir: "{{ erclair_worker_dir }}"
+  environment: "{{ erclair_uv_environment }}"
+  become: true
+  become_user: "{{ erclair_build_user }}"
+  register: erclair_worker_uv_sync
+  changed_when: "'Installed' in erclair_worker_uv_sync.stderr"
+
+- name: Create the configuration directory
+  ansible.builtin.file:
+    path: /etc/erclair
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Configure the worker
+  ansible.builtin.template:
+    src: env.j2
+    dest: /etc/erclair/worker.env
+    owner: root
+    group: root
+    mode: "0600"
+  vars:
+    erclair_service_env: "{{ erclair_worker_env | combine(erclair_worker_extra_env) }}"
+  diff: false
+  notify: Restart erclair-worker
+
+- name: Install the systemd unit of the worker
+  ansible.builtin.template:
+    src: erclair-worker.service.j2
+    dest: /etc/systemd/system/erclair-worker.service
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart erclair-worker
+
+- name: Restart the worker if it changed
+  ansible.builtin.meta: flush_handlers
+
+- name: Enable and start the worker
+  ansible.builtin.systemd_service:
+    name: erclair-worker
+    enabled: true
+    state: started
+    daemon_reload: true
