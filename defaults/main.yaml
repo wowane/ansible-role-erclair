@@ -30,6 +30,8 @@ erclair_worker_enabled: true
 erclair_web_enabled: true
 
 erclair_install_dir: /opt/erclair
+# Releases kept besides those in use, the last installed first: going back to one of them needs no download nor build
+erclair_keep_releases: 3
 erclair_repository_url: https://github.com/wowane/erclair-app
 
 # ----------------------------------------------

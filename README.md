@@ -239,7 +239,7 @@ erclair_worker_version: "0.5.1"
 - Node is set by `erclair_node_version`. When a release needs another major version, the role says so and leaves the web app as it is.
 - `--check` shows a change of configuration, not an update: the new release must be downloaded to go further.
 - Going back to an older release does not undo the database migrations: if there were any in between, restore the backup too.
-- Versions no longer used are removed from `/opt/erclair`.
+- The last 3 releases installed are kept besides those in use (`erclair_keep_releases`): to go back to one, set `erclair_version` to it and run the playbook again, nothing is built. Older ones are removed from `/opt/erclair`, as are the versions of SFTPGo and Node no longer used.
 
 ## On the server
 
