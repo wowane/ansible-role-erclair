@@ -1,0 +1,125 @@
+---
+# ----------------------------------------------
+# Versions
+# ----------------------------------------------
+# An erclair release, without the "v": https://github.com/wowane/erclair-app/releases
+erclair_version: "0.6.0"
+
+# One service can run another release than the others
+erclair_api_version: "{{ erclair_version }}"
+erclair_worker_version: "{{ erclair_version }}"
+erclair_web_version: "{{ erclair_version }}"
+
+# https://github.com/drakkan/sftpgo/releases (the version erclair is tested with is in its docker-compose.yml)
+erclair_sftpgo_version: "2.8.0"
+
+# Build tools, private to erclair. uv also installs the Python version the release asks for.
+# Node must be of the major version written in the release's .nvmrc.
+erclair_uv_version: "0.14.0"
+erclair_node_version: "26.15.1"
+erclair_corepack_version: "0.37.0"
+
+# ----------------------------------------------
+# Installation
+# ----------------------------------------------
+erclair_install_dir: /opt/erclair
+erclair_repository_url: https://github.com/wowane/erclair-app
+
+# ----------------------------------------------
+# Instance
+# ----------------------------------------------
+# Required: address of the web app as people open it, such as https://photos.example.com
+# erclair_public_url:
+
+# Required: signs sessions and encrypts the secrets stored in the database. Never change it afterwards
+# erclair_secret_key:
+
+# The administrator of the web app, applied at every start of the API
+erclair_admin_login: admin
+# Required
+# erclair_admin_password:
+
+# ----------------------------------------------
+# PostgreSQL (not installed by this role, see the README)
+# ----------------------------------------------
+erclair_postgres_host: 127.0.0.1
+erclair_postgres_port: 5432
+erclair_postgres_database: erclair
+erclair_postgres_user: erclair
+# Required
+# erclair_postgres_password:
+
+# SFTPGo's own role, in the same database
+erclair_sftpgo_postgres_user: sftpgo
+# Required, without \ nor ': SFTPGo does not escape them
+# erclair_sftpgo_postgres_password:
+
+# ----------------------------------------------
+# S3 (not installed by this role; the bucket must exist)
+# ----------------------------------------------
+# Required, such as https://s3.fr-par.scw.cloud
+# erclair_s3_endpoint:
+# S3 as browsers reach it
+erclair_s3_public_endpoint: "{{ erclair_s3_endpoint }}"
+erclair_s3_region: us-east-1
+erclair_s3_bucket: erclair-library
+# Required
+# erclair_s3_access_key_id:
+# erclair_s3_secret_access_key:
+
+# The worker can have its own key pair
+erclair_worker_s3_access_key_id: "{{ erclair_s3_access_key_id }}"
+erclair_worker_s3_secret_access_key: "{{ erclair_s3_secret_access_key }}"
+
+# ----------------------------------------------
+# SFTPGo, the FTP server cameras send to
+# ----------------------------------------------
+# Required: the name photographers type in their camera, such as ftp.example.com
+# erclair_ftp_public_host:
+erclair_ftp_port: 2121
+# The public IPv4 address of the server. Set it when the server is behind a NAT
+erclair_ftp_passive_ip: "{{ ansible_facts['default_ipv4']['address'] }}"
+erclair_ftp_passive_port_start: 50000
+erclair_ftp_passive_port_end: 50010
+
+# FTPS: 0 lets each camera choose, 1 refuses plain FTP. The files must be readable by the user `sftpgo`.
+# Without a certificate, passwords and photos travel unencrypted
+erclair_ftp_tls_mode: 0
+erclair_ftp_tls_certificate_file: ""
+erclair_ftp_tls_certificate_key_file: ""
+
+# What cameras uploaded and the worker has not imported yet
+erclair_sftpgo_data_dir: /srv/sftpgo/erclair
+# HTTP API and admin console, on 127.0.0.1 only
+erclair_sftpgo_http_port: 8080
+
+# Created at the first start. Changing the password here later does not change it in SFTPGo
+erclair_sftpgo_admin_user: admin
+# Required
+# erclair_sftpgo_admin_password:
+
+# The account the API creates for itself and the worker
+erclair_sftpgo_service_user: erclair-service
+# Required
+# erclair_sftpgo_service_password:
+
+# ----------------------------------------------
+# API and web
+# ----------------------------------------------
+# The API listens on 127.0.0.1 only. Changing the port rebuilds the web app
+erclair_api_port: 5000
+# Your reverse proxy forwards to the web app
+erclair_web_listen_address: 127.0.0.1
+erclair_web_port: 3000
+# Proxies believed about the visitor's address (audit trail), comma-separated. 127.0.0.1 is the web app and a
+# reverse proxy on this server
+erclair_api_trusted_proxies: 127.0.0.1
+
+# ----------------------------------------------
+# Any other variable of a service, such as API_LOCALE: fr. They win over what the role sets
+# ----------------------------------------------
+# https://github.com/wowane/erclair-app/tree/main/docs/services
+erclair_sftpgo_extra_env: {}
+erclair_api_extra_env: {}
+erclair_worker_extra_env: {}
+erclair_web_extra_env: {}

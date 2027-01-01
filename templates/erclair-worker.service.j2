@@ -1,0 +1,23 @@
+# {{ ansible_managed }}
+[Unit]
+Description=erclair worker {{ erclair_worker_version }}
+Wants=network-online.target
+After=network-online.target postgresql.service erclair-sftpgo.service erclair-api.service
+
+[Service]
+# A throwaway user without write access to the system: everything the worker keeps is in PostgreSQL and S3
+DynamicUser=true
+WorkingDirectory={{ erclair_worker_dir }}
+Environment=PYTHONPATH={{ erclair_worker_dir }}/src PYTHONUNBUFFERED=1
+EnvironmentFile=/etc/erclair/worker.env
+ExecStart={{ erclair_worker_dir }}/.venv/bin/python -m erclair_worker
+Restart=always
+RestartSec=5
+# The worker finishes the current file before it exits
+TimeoutStopSec=2min
+KillMode=mixed
+PrivateDevices=true
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target

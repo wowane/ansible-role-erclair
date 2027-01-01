@@ -1,0 +1,103 @@
+---
+# Internal: computed from defaults/main.yaml, not meant to be overridden.
+
+erclair_node_arch: "{{ {'x86_64': 'x64', 'aarch64': 'arm64'}[ansible_facts['architecture']] }}"
+erclair_sftpgo_arch: "{{ {'x86_64': 'x86_64', 'aarch64': 'arm64'}[ansible_facts['architecture']] }}"
+
+erclair_build_user: erclair
+erclair_build_home: "{{ erclair_install_dir }}/cache"
+erclair_releases_dir: "{{ erclair_install_dir }}/releases"
+erclair_tools_dir: "{{ erclair_install_dir }}/tools"
+erclair_uv_dir: "{{ erclair_tools_dir }}/uv-{{ erclair_uv_version }}"
+erclair_node_dir: "{{ erclair_tools_dir }}/node-{{ erclair_node_version }}"
+erclair_sftpgo_dir: "{{ erclair_tools_dir }}/sftpgo-{{ erclair_sftpgo_version }}"
+
+erclair_api_dir: "{{ erclair_releases_dir }}/{{ erclair_api_version }}/api"
+erclair_worker_dir: "{{ erclair_releases_dir }}/{{ erclair_worker_version }}/worker"
+erclair_web_dir: "{{ erclair_releases_dir }}/{{ erclair_web_version }}/web"
+
+erclair_api_url: "http://127.0.0.1:{{ erclair_api_port }}"
+erclair_sftpgo_url: "http://127.0.0.1:{{ erclair_sftpgo_http_port }}"
+# user:password@host:port/database, percent-encoded
+erclair_postgres_address: >-
+  {{ erclair_postgres_user | urlencode | replace('/', '%2F') }}:{{
+  erclair_postgres_password | urlencode | replace('/', '%2F') }}@{{
+  erclair_postgres_host }}:{{ erclair_postgres_port }}/{{ erclair_postgres_database }}
+
+# Content of /etc/erclair/<service>.env
+erclair_env:
+  sftpgo: "{{ erclair_sftpgo_env | combine(erclair_sftpgo_extra_env) }}"
+  api: "{{ erclair_api_env | combine(erclair_api_extra_env) }}"
+  worker: "{{ erclair_worker_env | combine(erclair_worker_extra_env) }}"
+  web: "{{ erclair_web_env | combine(erclair_web_extra_env) }}"
+
+erclair_sftpgo_env:
+  SFTPGO_CONFIG_DIR: "{{ erclair_sftpgo_dir }}"
+  SFTPGO_LOG_FILE_PATH: ""  # the journal
+  SFTPGO_DATA_PROVIDER__DRIVER: postgresql
+  SFTPGO_DATA_PROVIDER__HOST: "{{ erclair_postgres_host }}"
+  SFTPGO_DATA_PROVIDER__PORT: "{{ erclair_postgres_port }}"
+  SFTPGO_DATA_PROVIDER__NAME: "{{ erclair_postgres_database }}"
+  SFTPGO_DATA_PROVIDER__USERNAME: "{{ erclair_sftpgo_postgres_user }}"
+  SFTPGO_DATA_PROVIDER__PASSWORD: "{{ erclair_sftpgo_postgres_password }}"
+  SFTPGO_DATA_PROVIDER__SSLMODE: "4"  # prefer, like the API and the worker
+  SFTPGO_DATA_PROVIDER__CREATE_DEFAULT_ADMIN: "true"
+  SFTPGO_DATA_PROVIDER__TRACK_QUOTA: "1"
+  SFTPGO_DEFAULT_ADMIN_USERNAME: "{{ erclair_sftpgo_admin_user }}"
+  SFTPGO_DEFAULT_ADMIN_PASSWORD: "{{ erclair_sftpgo_admin_password }}"
+  SFTPGO_COMMON__UPLOAD_MODE: "1"  # atomic uploads: the worker relies on it
+  SFTPGO_SFTPD__BINDINGS__0__PORT: "0"
+  SFTPGO_HTTPD__BINDINGS__0__ADDRESS: 127.0.0.1
+  SFTPGO_HTTPD__BINDINGS__0__PORT: "{{ erclair_sftpgo_http_port }}"
+  SFTPGO_HTTPD__BINDINGS__0__ENABLE_WEB_CLIENT: "false"
+  SFTPGO_FTPD__BINDINGS__0__PORT: "{{ erclair_ftp_port }}"
+  SFTPGO_FTPD__BINDINGS__0__FORCE_PASSIVE_IP: "{{ erclair_ftp_passive_ip }}"
+  SFTPGO_FTPD__BINDINGS__0__TLS_MODE: "{{ erclair_ftp_tls_mode }}"
+  SFTPGO_FTPD__CERTIFICATE_FILE: "{{ erclair_ftp_tls_certificate_file }}"
+  SFTPGO_FTPD__CERTIFICATE_KEY_FILE: "{{ erclair_ftp_tls_certificate_key_file }}"
+  SFTPGO_FTPD__PASSIVE_PORT_RANGE__START: "{{ erclair_ftp_passive_port_start }}"
+  SFTPGO_FTPD__PASSIVE_PORT_RANGE__END: "{{ erclair_ftp_passive_port_end }}"
+
+erclair_api_env:
+  APP_VERSION: "{{ erclair_api_version }}"
+  API_DATABASE_URL: "postgresql+psycopg://{{ erclair_postgres_address }}"
+  API_SECRET_KEY: "{{ erclair_secret_key }}"
+  API_COOKIE_SECURE: "{{ 'true' if erclair_public_url.startswith('https://') else 'false' }}"
+  API_TRUSTED_PROXIES: "{{ erclair_api_trusted_proxies }}"
+  API_PUBLIC_URL: "{{ erclair_public_url }}"
+  API_ADMIN_LOGIN: "{{ erclair_admin_login }}"
+  API_ADMIN_PASSWORD: "{{ erclair_admin_password }}"
+  API_FTP_PUBLIC_HOST: "{{ erclair_ftp_public_host }}"
+  API_FTP_PUBLIC_PORT: "{{ erclair_ftp_port }}"
+  API_SFTPGO_URL: "{{ erclair_sftpgo_url }}"
+  API_SFTPGO_ADMIN_USER: "{{ erclair_sftpgo_admin_user }}"
+  API_SFTPGO_ADMIN_PASSWORD: "{{ erclair_sftpgo_admin_password }}"
+  API_SFTPGO_SERVICE_USER: "{{ erclair_sftpgo_service_user }}"
+  API_SFTPGO_SERVICE_PASSWORD: "{{ erclair_sftpgo_service_password }}"
+  API_SFTPGO_DATA_DIR: "{{ erclair_sftpgo_data_dir }}"
+  API_S3_ENDPOINT: "{{ erclair_s3_endpoint }}"
+  API_S3_PUBLIC_ENDPOINT: "{{ erclair_s3_public_endpoint }}"
+  API_S3_REGION: "{{ erclair_s3_region }}"
+  API_S3_LIBRARY_BUCKET: "{{ erclair_s3_bucket }}"
+  API_S3_ACCESS_KEY_ID: "{{ erclair_s3_access_key_id }}"
+  API_S3_SECRET_ACCESS_KEY: "{{ erclair_s3_secret_access_key }}"
+
+erclair_worker_env:
+  APP_VERSION: "{{ erclair_worker_version }}"
+  WORKER_DATABASE_URL: "postgresql://{{ erclair_postgres_address }}"
+  WORKER_SFTPGO_URL: "{{ erclair_sftpgo_url }}"
+  WORKER_SFTPGO_USER: "{{ erclair_sftpgo_service_user }}"
+  WORKER_SFTPGO_PASSWORD: "{{ erclair_sftpgo_service_password }}"
+  WORKER_S3_ENDPOINT: "{{ erclair_s3_endpoint }}"
+  WORKER_S3_REGION: "{{ erclair_s3_region }}"
+  WORKER_S3_LIBRARY_BUCKET: "{{ erclair_s3_bucket }}"
+  WORKER_S3_ACCESS_KEY_ID: "{{ erclair_worker_s3_access_key_id }}"
+  WORKER_S3_SECRET_ACCESS_KEY: "{{ erclair_worker_s3_secret_access_key }}"
+
+erclair_web_env:
+  APP_VERSION: "{{ erclair_web_version }}"
+  NODE_ENV: production
+  NEXT_TELEMETRY_DISABLED: "1"
+  HOSTNAME: "{{ erclair_web_listen_address }}"
+  PORT: "{{ erclair_web_port }}"
+  WEB_API_URL: "{{ erclair_api_url }}"

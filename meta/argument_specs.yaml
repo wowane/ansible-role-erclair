@@ -1,0 +1,58 @@
+---
+# Only the variables without a default: a missing one stops the role before it changes anything.
+# The others are described in defaults/main.yaml.
+argument_specs:
+  main:
+    short_description: Install and configure erclair
+    options:
+      erclair_public_url:
+        description: Address of the web app as people open it, such as https://photos.example.com.
+        type: str
+        required: true
+      erclair_secret_key:
+        description: Signs sessions and encrypts the secrets stored in the database.
+        type: str
+        required: true
+        no_log: true
+      erclair_admin_password:
+        description: Password of the administrator of the web app.
+        type: str
+        required: true
+        no_log: true
+      erclair_postgres_password:
+        description: Password of the application's PostgreSQL role.
+        type: str
+        required: true
+        no_log: true
+      erclair_sftpgo_postgres_password:
+        description: Password of SFTPGo's PostgreSQL role.
+        type: str
+        required: true
+        no_log: true
+      erclair_s3_endpoint:
+        description: Address of the S3 storage, without the bucket name.
+        type: str
+        required: true
+      erclair_s3_access_key_id:
+        description: S3 access key, allowed to list, read, write and delete in the bucket.
+        type: str
+        required: true
+      erclair_s3_secret_access_key:
+        description: Secret of the S3 access key.
+        type: str
+        required: true
+        no_log: true
+      erclair_ftp_public_host:
+        description: FTP server name photographers type in their camera.
+        type: str
+        required: true
+      erclair_sftpgo_admin_password:
+        description: Password of SFTPGo's administrator, created at the first start.
+        type: str
+        required: true
+        no_log: true
+      erclair_sftpgo_service_password:
+        description: Password of the SFTPGo account the API and the worker use.
+        type: str
+        required: true
+        no_log: true
