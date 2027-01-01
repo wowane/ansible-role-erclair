@@ -1,6 +1,6 @@
 ---
-# Removes the releases and tools no longer used. Last, and from what the units really run: a service that was skipped
-# (not enabled, or another tag) can still be on an older version.
+# Removes the releases and tools no longer used, except the last releases, kept to go back to them quickly. Last, and from
+# what the units really run: a service that was skipped (not enabled, or another tag) can still be on an older version.
 
 - name: Find the versions in use
   ansible.builtin.command:
@@ -26,4 +26,10 @@
   ansible.builtin.file:
     path: "{{ item }}"
     state: absent
-  loop: "{{ erclair_found.files | map(attribute='path') | difference(erclair_used.stdout_lines) }}"
+  loop: "{{ erclair_unused | difference(erclair_unused_releases[:erclair_keep_releases | int]) }}"
+  vars:
+    # Most recently installed first
+    erclair_unused: >-
+      {{ erclair_found.files | rejectattr('path', 'in', erclair_used.stdout_lines)
+      | sort(attribute='mtime', reverse=true) | map(attribute='path') | list }}
+    erclair_unused_releases: "{{ erclair_unused | select('match', erclair_install_dir ~ '/releases/') | list }}"
