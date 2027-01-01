@@ -90,6 +90,12 @@ REVOKE ALL ON SCHEMA public FROM sftpgo;
 
 ## 🚀 Usage
 
+Install the role from this repository. Add `,vX.Y.Z` at the end of the address for a given [release](https://github.com/wowane/ansible-role-erclair/releases):
+
+```bash
+ansible-galaxy role install git+https://github.com/wowane/ansible-role-erclair.git
+```
+
 Variables go in the inventory, in the `group_vars` of the servers' group:
 
 ```text

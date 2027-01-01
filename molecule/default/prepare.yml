@@ -1,0 +1,96 @@
+---
+# What the role does not install: PostgreSQL, prepared as in the README, and S3 storage with its bucket.
+- name: Prepare
+  hosts: all
+  become: true
+  vars:
+    seaweedfs_version: "4.59"  # as erclair's docker-compose.yml
+    seaweedfs_arch: "{{ {'x86_64': 'amd64', 'aarch64': 'arm64'}[ansible_facts['architecture']] }}"
+  tasks:
+    - name: Install PostgreSQL
+      ansible.builtin.apt:
+        name: [acl, postgresql, python3-psycopg2]
+        update_cache: true
+
+    - name: Prepare the database
+      become: true
+      become_user: postgres
+      block:
+        - name: Create the roles
+          community.postgresql.postgresql_user:
+            name: "{{ item.name }}"
+            password: "{{ item.password }}"
+          loop:
+            - { name: erclair, password: "{{ erclair_postgres_password }}" }
+            - { name: sftpgo, password: "{{ erclair_sftpgo_postgres_password }}" }
+          no_log: true
+
+        - name: Create the database
+          community.postgresql.postgresql_db:
+            name: erclair
+            owner: erclair
+
+        - name: Create SFTPGo's schema
+          community.postgresql.postgresql_schema:
+            login_db: erclair
+            name: sftpgo
+            owner: sftpgo
+
+        - name: Keep SFTPGo in its schema
+          community.postgresql.postgresql_query:
+            login_db: erclair
+            query: "{{ item }}"
+          loop:
+            - ALTER ROLE sftpgo SET search_path = sftpgo
+            - REVOKE ALL ON SCHEMA public FROM sftpgo
+          changed_when: false
+
+    - name: Download SeaweedFS
+      ansible.builtin.unarchive:
+        src: "https://github.com/seaweedfs/seaweedfs/releases/download/{{ seaweedfs_version }}/linux_{{ seaweedfs_arch }}.tar.gz"
+        dest: /usr/local/bin
+        remote_src: true
+        creates: /usr/local/bin/weed
+
+    - name: Configure the S3 key
+      ansible.builtin.copy:
+        dest: /etc/seaweedfs-s3.json
+        content: "{{ config | to_json }}"
+        mode: "0600"
+      vars:
+        config:
+          identities:
+            - name: erclair
+              credentials:
+                - accessKey: "{{ erclair_s3_access_key_id }}"
+                  secretKey: "{{ erclair_s3_secret_access_key }}"
+              actions: [Read, Write, List, Tagging]
+
+    - name: Install the systemd unit of SeaweedFS
+      ansible.builtin.copy:
+        dest: /etc/systemd/system/seaweedfs.service
+        content: |
+          [Service]
+          StateDirectory=seaweedfs
+          ExecStart=/usr/local/bin/weed server -dir=/var/lib/seaweedfs -ip=127.0.0.1 -volume.port=8380 \
+            -master.volumeSizeLimitMB=64 -s3 -s3.port=8333 -s3.config=/etc/seaweedfs-s3.json
+        mode: "0644"
+
+    - name: Start SeaweedFS
+      ansible.builtin.systemd_service:
+        name: seaweedfs
+        state: started
+        daemon_reload: true
+
+    # `weed shell` exits 0 even when it cannot reach the server: only the list of buckets tells
+    - name: Create the bucket
+      ansible.builtin.shell:
+        cmd: |
+          timeout 20 weed shell -master=127.0.0.1:9333 <<< "s3.bucket.create -name erclair-library"
+          timeout 20 weed shell -master=127.0.0.1:9333 <<< "s3.bucket.list"
+        executable: /bin/bash
+      register: bucket
+      until: bucket.stdout is search('(?m)^\s*erclair-library\s')
+      retries: 30
+      delay: 2
+      changed_when: true

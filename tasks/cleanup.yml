@@ -22,7 +22,7 @@
       - "{{ erclair_uv_dir | basename }}"
   register: erclair_found
 
-- name: Remove the versions no longer used
+- name: Remove the versions no longer used  # noqa: jinja[invalid] (ansible-lint cannot evaluate the slice)
   ansible.builtin.file:
     path: "{{ item }}"
     state: absent

@@ -1,0 +1,5 @@
+# What a Debian server has and the Debian image has not. Without policy-rc.d, packages start their services.
+FROM {{ item.image }}
+RUN apt-get update \
+  && apt-get install -y --no-install-recommends ca-certificates iproute2 python3 python3-apt sudo systemd-sysv \
+  && rm -rf /var/lib/apt/lists/* /usr/sbin/policy-rc.d

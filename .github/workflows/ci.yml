@@ -1,0 +1,119 @@
+# Pipeline: Quality -> Test -> Gate -> Release. `Gate` is the one status check to require on `main`.
+#
+#   Pull request : Quality -> Test -> Gate
+#   Push on main : the same, then Release (release-please), which keeps a release pull request up to date (version and
+#                  CHANGELOG.md). Merging that pull request tags vX.Y.Z and creates the GitHub release.
+#
+# The tag is the publication: the role is installed from this repository, there is nothing to build nor push.
+#
+# Needed by Release: Settings > Actions > General > "Allow GitHub Actions to create and approve pull requests". The
+# checks of the release pull request wait for "Approve workflows to run".
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+# A new push to a pull request cancels its previous run. Runs on main are never cancelled (in the middle of a release).
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+env:
+  UV_VERSION: "0.14.x"
+  ANSIBLE_CORE_VERSION: "2.22.1"
+  ANSIBLE_LINT_VERSION: "26.11.1"
+  MOLECULE_VERSION: "26.12.0"
+  MOLECULE_PLUGINS_VERSION: "26.11.0"
+
+jobs:
+  quality:
+    name: Quality
+    runs-on: ubuntu-slim
+    steps:
+      - uses: actions/checkout@v7
+        with: { persist-credentials: false }
+      - uses: astral-sh/setup-uv@v10.4.2
+        with: { version: "${{ env.UV_VERSION }}", enable-cache: false }
+      - name: Install the lint tools
+        run: uv tool install "ansible-lint==$ANSIBLE_LINT_VERSION" --with-executables-from "ansible-core==$ANSIBLE_CORE_VERSION"
+      # Used by the Molecule playbooks, which are linted too.
+      - run: ansible-galaxy collection install -r molecule/default/requirements.yml
+      - run: ansible-lint
+
+  # Installs erclair with the role on a Debian 13 container: everything must start and answer, and a second run must
+  # change nothing.
+  test:
+    name: Test (ansible-core ${{ matrix.ansible-core }})
+    needs: quality
+    runs-on: ubuntu-latest # Docker
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { ansible-core: "2.16", python: "3.12" } # min_ansible_version of meta/main.yaml
+          - { ansible-core: "2.22", python: "3.13" }
+    env:
+      CI: "" # otherwise Molecule puts its output in groups, which GitHub shows collapsed
+      PY_COLORS: "1" # Molecule's colors, and Ansible's with them
+      MOLECULE_COMMAND_BORDERS: "false" # they come with the colors, and cut lines at 80 characters
+      ANSIBLE_CALLBACK_RESULT_FORMAT: yaml
+      ANSIBLE_DISPLAY_SKIPPED_HOSTS: "false"
+      PYTHONWARNINGS: "ignore:DSA is deprecated" # cryptography's, at each start of Ansible
+    steps:
+      - uses: actions/checkout@v7
+        with: { persist-credentials: false }
+      - uses: astral-sh/setup-uv@v10.4.2
+        with: { version: "${{ env.UV_VERSION }}", enable-cache: false }
+      - name: Install Ansible and Molecule
+        env:
+          ANSIBLE_CORE: ${{ matrix.ansible-core }}
+          PYTHON: ${{ matrix.python }}
+        run: >-
+          uv tool install --python "$PYTHON" "molecule==$MOLECULE_VERSION"
+          --with "molecule-plugins[docker]==$MOLECULE_PLUGINS_VERSION"
+          --with-executables-from "ansible-core==$ANSIBLE_CORE.*"
+      # `molecule test`, one step per stage. The server is not destroyed: the runner is.
+      - name: Start a Debian 13 server, with PostgreSQL and S3
+        run: molecule create
+      - name: Install erclair
+        run: molecule converge
+      - name: Install it again, which must change nothing
+        run: molecule idempotence
+      - name: Check that everything runs
+        run: molecule verify
+
+  # Runs even when a stage fails or is skipped: GitHub counts a skipped required check as passed.
+  gate:
+    name: Gate
+    if: always()
+    needs: [quality, test]
+    runs-on: ubuntu-slim
+    permissions: {}
+    steps:
+      - name: Require every stage to have succeeded
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "quality, test: $RESULTS"
+          for result in $RESULTS; do
+            [ "$result" = success ] || exit 1
+          done
+
+  # Config: release-please-config.json and .release-please-manifest.json.
+  release:
+    name: Release
+    if: github.event_name == 'push'
+    needs: gate
+    runs-on: ubuntu-slim
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+    steps:
+      - uses: googleapis/release-please-action@v5

@@ -1,0 +1,45 @@
+---
+- name: Verify
+  hosts: all
+  become: true
+  gather_facts: false
+  tasks:
+    # Through the web app to the API, which reaches PostgreSQL, SFTPGo and S3
+    - name: Ask the web app for the health of erclair
+      ansible.builtin.uri:
+        url: http://127.0.0.1:3000/api/health
+      register: health
+
+    - name: Check that every dependency answers
+      ansible.builtin.assert:
+        that:
+          - health.json.status == 'ok'
+          - health.json.sftpgo is true
+          - health.json.ingest == 'ok'
+          - health.json.s3.library == 'ok'
+        fail_msg: "Health: {{ health.json }}"
+        quiet: true
+
+    - name: Check the FTP server
+      ansible.builtin.wait_for:
+        port: 2121
+        search_regex: ^220
+        timeout: 10
+
+    - name: Read the state of the services
+      ansible.builtin.systemd_service:
+        name: erclair-{{ item }}
+      loop: [sftpgo, api, worker, web]
+      register: services
+
+    # A service that stops at each start is "active" in between: its restarts tell
+    - name: Check that they run, without having restarted, and start at boot
+      ansible.builtin.assert:
+        that:
+          - item.status.ActiveState == 'active'
+          - item.status.NRestarts == '0'
+          - item.status.UnitFileState == 'enabled'
+        quiet: true  # not the whole state of each service
+      loop: "{{ services.results }}"
+      loop_control:
+        label: erclair-{{ item.item }}
